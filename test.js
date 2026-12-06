@@ -1,0 +1,18 @@
+const T=require('./mktest.js')(__dirname);const {ctx}=T;
+T.eq('day arithmetic',ctx.day('2026-12-02')-ctx.day('2026-12-01'),1);T.truthy('bad day',isNaN(ctx.day('soon')));
+const ev=JSON.parse(ctx.SAMPLE_INPUTS[0]),r=ctx.check(ev),rules=r.findings.map(f=>f.rule);
+T.eq('oversell by one hundred',r.findings.find(f=>f.rule==='Oversell risk').msg,'Tier quantities add up to 600 but capacity is 500 (100 too many).');
+T.truthy('vip oversold',r.findings.some(f=>f.rule==='Sold past quantity'&&f.msg==='VIP has sold 55 of 50.'));
+T.truthy('early bird and regular overlap by three days',r.findings.some(f=>f.rule==='Overlapping windows'&&f.msg==='Early bird and Regular overlap by 3 day(s).'));
+T.truthy('late tier is cheaper',r.findings.some(f=>f.rule==='Later tier is cheaper'&&f.msg.indexOf('Late (30) costs less than Regular (35)')===0));
+T.eq('no gap between regular and late',rules.indexOf('Gap in sales'),-1);T.truthy('early bird sold out',r.findings.some(f=>f.rule==='Sold out'&&f.msg.indexOf('Early bird')===0));
+T.eq('revenue so far',r.revenue,10900);T.eq('potential revenue',r.potential,20250);T.eq('tickets sold',r.soldTotal,305);T.eq('highs first',r.findings.slice(0,2).map(f=>f.sev),['high','high']);
+T.eq('a gap of days is flagged',ctx.check({tiers:[{name:'A',price:1,quantity:1,saleStart:'2026-12-01',saleEnd:'2026-12-02'},{name:'B',price:2,quantity:1,saleStart:'2026-12-05',saleEnd:'2026-12-06'}]}).findings.map(f=>f.rule),['Gap in sales']);
+T.eq('back to back windows are fine',ctx.check({tiers:[{name:'A',price:1,quantity:1,saleStart:'2026-12-01',saleEnd:'2026-12-02'},{name:'B',price:2,quantity:1,saleStart:'2026-12-03',saleEnd:'2026-12-06'}]}).findings,[]);
+T.eq('end before start',ctx.check({tiers:[{name:'A',price:1,quantity:1,saleStart:'2026-12-05',saleEnd:'2026-12-02'}]}).findings[0].rule,'Window ends before it starts');T.eq('bad dates',ctx.check({tiers:[{name:'A',price:1,quantity:1,saleStart:'x',saleEnd:'y'}]}).findings[0].rule,'Bad dates');
+T.eq('free tier note',ctx.check({tiers:[{name:'A',price:0,quantity:1,saleStart:'2026-12-01',saleEnd:'2026-12-02'}]}).findings[0].rule,'Free tier');
+T.eq('sold below quantity is not sold out',ctx.check({tiers:[{name:'A',price:1,quantity:5,saleStart:'2026-12-01',saleEnd:'2026-12-02'}],sold:{A:4}}).findings,[]);
+const out=ctx.run(ctx.SAMPLE_INPUTS);T.eq('four stats',out.stats.length,4);T.eq('table rows',out.table.rows.length,4);T.eq('VIP sell-through over a hundred',out.table.rows[3][4],'110%');T.eq('findings',out.items.length,5);
+T.eq('clean setup',ctx.run([JSON.stringify({capacity:10,tiers:[{name:'A',price:5,quantity:10,saleStart:'2026-12-01',saleEnd:'2026-12-05'}],sold:{A:3}})]).items[0].sev,'ok');
+T.truthy('bad json',ctx.run(['{x']).error.indexOf('valid JSON')>-1);T.truthy('no tiers',ctx.run(['{}']).error.indexOf('Expected')===0);
+T.done();
